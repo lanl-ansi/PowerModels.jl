@@ -1,0 +1,37 @@
+name: Relax ExaModels compat
+
+on:
+  push:
+    branches: [master] # zamijeni s 'main' ako ti je to glavni branch
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-compat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Update ExaModels compat
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B compat
+
+          awk '
+            /^\[/ { in_compat = ($0 ~ /^\[compat\]/) }
+            in_compat && /^ExaModels[[:space:]]*=/ { print "ExaModels = \">= 0.12\""; next }
+            { print }
+          ' Project.toml > Project.toml.tmp && mv Project.toml.tmp Project.toml
+
+          if ! git diff --quiet Project.toml; then
+            git add Project.toml
+            git commit -m "Relax ExaModels compat to >= 0.12"
+          fi
+
+          git push --force origin compat
