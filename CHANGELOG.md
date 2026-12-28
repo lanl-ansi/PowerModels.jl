@@ -2,6 +2,7 @@ PowerModels.jl Change Log
 =========================
 
 ### Staged
+- Fix branch current bounds in the IVR formulation, which cut off feasible points when `tap < 1`
 
 ### v0.21.7
 - Relax tests to allow `OTHER_ERROR` (#1010)
