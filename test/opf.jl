@@ -199,6 +199,17 @@ end
 
 
 @testset "test iv opf" begin
+    @testset "2-bus case, tap below one at the thermal limit" begin
+        # the bounds on the branch currents must not cut off points that satisfy the thermal limits
+        file = "../test/data/matpower/case2_tap.m"
+        acp = solve_opf(file, ACPPowerModel, nlp_solver)
+        ivr = solve_opf_iv(file, IVRPowerModel, nlp_solver)
+
+        @test acp["termination_status"] == LOCALLY_SOLVED
+        @test ivr["termination_status"] == LOCALLY_SOLVED
+        @test isapprox(acp["objective"], 3504.8; atol = 1e0)
+        @test isapprox(ivr["objective"], acp["objective"]; atol = 1e0)
+    end
     @testset "3-bus case" begin
         result = solve_opf_iv("../test/data/matpower/case3.m", IVRPowerModel, nlp_solver)
 

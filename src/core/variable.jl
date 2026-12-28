@@ -524,22 +524,23 @@ function variable_branch_current_real(pm::AbstractPowerModel; nw::Int=nw_id_defa
 
         for (l,i,j) in ref(pm, nw, :arcs_from)
             b = branch[l]
-            ub = Inf
+            ub_fr = ub_to = Inf
             if haskey(b, "rate_a")
-                rate_fr = b["rate_a"]*b["tap"]
-                rate_to = b["rate_a"]
-                ub = max(rate_fr/bus[i]["vmin"], rate_to/bus[j]["vmin"])
+                # |v|*|c| <= rate_a at each end, with the current on the terminal side of the transformer
+                ub_fr = b["rate_a"]/bus[i]["vmin"]
+                ub_to = b["rate_a"]/bus[j]["vmin"]
             end
             if haskey(b, "c_rating_a")
-                ub = b["c_rating_a"]
+                ub_fr = ub_to = b["c_rating_a"]
             end
 
-            if !isinf(ub)
-                JuMP.set_lower_bound(cr[(l,i,j)], -ub)
-                JuMP.set_upper_bound(cr[(l,i,j)],  ub)
-
-                JuMP.set_lower_bound(cr[(l,j,i)], -ub)
-                JuMP.set_upper_bound(cr[(l,j,i)],  ub)
+            if !isinf(ub_fr)
+                JuMP.set_lower_bound(cr[(l,i,j)], -ub_fr)
+                JuMP.set_upper_bound(cr[(l,i,j)],  ub_fr)
+            end
+            if !isinf(ub_to)
+                JuMP.set_lower_bound(cr[(l,j,i)], -ub_to)
+                JuMP.set_upper_bound(cr[(l,j,i)],  ub_to)
             end
         end
     end
@@ -561,22 +562,23 @@ function variable_branch_current_imaginary(pm::AbstractPowerModel; nw::Int=nw_id
 
         for (l,i,j) in ref(pm, nw, :arcs_from)
             b = branch[l]
-            ub = Inf
+            ub_fr = ub_to = Inf
             if haskey(b, "rate_a")
-                rate_fr = b["rate_a"]*b["tap"]
-                rate_to = b["rate_a"]
-                ub  = max(rate_fr/bus[i]["vmin"], rate_to/bus[j]["vmin"])
+                # |v|*|c| <= rate_a at each end, with the current on the terminal side of the transformer
+                ub_fr = b["rate_a"]/bus[i]["vmin"]
+                ub_to = b["rate_a"]/bus[j]["vmin"]
             end
             if haskey(b, "c_rating_a")
-                ub = b["c_rating_a"]
+                ub_fr = ub_to = b["c_rating_a"]
             end
 
-            if !isinf(ub)
-                JuMP.set_lower_bound(ci[(l,i,j)], -ub)
-                JuMP.set_upper_bound(ci[(l,i,j)],  ub)
-
-                JuMP.set_lower_bound(ci[(l,j,i)], -ub)
-                JuMP.set_upper_bound(ci[(l,j,i)],  ub)
+            if !isinf(ub_fr)
+                JuMP.set_lower_bound(ci[(l,i,j)], -ub_fr)
+                JuMP.set_upper_bound(ci[(l,i,j)],  ub_fr)
+            end
+            if !isinf(ub_to)
+                JuMP.set_lower_bound(ci[(l,j,i)], -ub_to)
+                JuMP.set_upper_bound(ci[(l,j,i)],  ub_to)
             end
         end
     end
@@ -600,12 +602,12 @@ function variable_branch_series_current_real(pm::AbstractPowerModel; nw::Int=nw_
             b = branch[l]
             ub = Inf
             if haskey(b, "rate_a")
-                rate = b["rate_a"]*b["tap"]
                 y_fr = abs(b["g_fr"] + im*b["b_fr"])
                 y_to = abs(b["g_to"] + im*b["b_to"])
-                shunt_current = max(y_fr*bus[i]["vmax"]^2, y_to*bus[j]["vmax"]^2)
-                series_current = max(rate/bus[i]["vmin"], rate/bus[j]["vmin"])
-                ub = series_current + shunt_current
+                # both ends bound the series current, which is on the secondary side of the transformer
+                ub_fr = b["tap"]*b["rate_a"]/bus[i]["vmin"] + y_fr*bus[i]["vmax"]/b["tap"]
+                ub_to = b["rate_a"]/bus[j]["vmin"] + y_to*bus[j]["vmax"]
+                ub = min(ub_fr, ub_to)
             end
             if haskey(b, "c_rating_a")
                 total_current = b["c_rating_a"]
@@ -640,12 +642,12 @@ function variable_branch_series_current_imaginary(pm::AbstractPowerModel; nw::In
             b = branch[l]
             ub = Inf
             if haskey(b, "rate_a")
-                rate = b["rate_a"]*b["tap"]
                 y_fr = abs(b["g_fr"] + im*b["b_fr"])
                 y_to = abs(b["g_to"] + im*b["b_to"])
-                shuntcurrent = max(y_fr*bus[i]["vmax"]^2, y_to*bus[j]["vmax"]^2)
-                seriescurrent = max(rate/bus[i]["vmin"], rate/bus[j]["vmin"])
-                ub = seriescurrent + shuntcurrent
+                # both ends bound the series current, which is on the secondary side of the transformer
+                ub_fr = b["tap"]*b["rate_a"]/bus[i]["vmin"] + y_fr*bus[i]["vmax"]/b["tap"]
+                ub_to = b["rate_a"]/bus[j]["vmin"] + y_to*bus[j]["vmax"]
+                ub = min(ub_fr, ub_to)
             end
             if haskey(b, "c_rating_a")
                 totalcurrent = b["c_rating_a"]
