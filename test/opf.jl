@@ -261,6 +261,16 @@ end
         @test result["termination_status"] == LOCALLY_SOLVED
         @test isapprox(result["objective"], 79804; atol = 1e0)
     end
+    @testset "5-bus case with current ratings, variable bounds" begin
+        pm = instantiate_model("../test/data/matpower/case5_clm.m", IVRPowerModel, PowerModels.build_opf_iv)
+
+        @test check_variable_bounds(pm.model)
+        for (l,i,j) in ref(pm, :arcs), v in (:cr, :ci)
+            c_rating = ref(pm, :branch, l, "c_rating_a")
+            @test JuMP.lower_bound(var(pm, v, (l,i,j))) == -c_rating
+            @test JuMP.upper_bound(var(pm, v, (l,i,j))) == c_rating
+        end
+    end
     @testset "14-bus variable bounds" begin
        pm = instantiate_model("../test/data/matpower/case14.m", IVRPowerModel, PowerModels.build_opf_iv)
        @test check_variable_bounds(pm.model)
